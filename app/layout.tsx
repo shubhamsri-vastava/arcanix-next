@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 import './network-polish.css'
 import './neon-arena.css'
+import './recruitment.css'
 import { ArenaSoundtrack } from '@/components/arena-soundtrack'
 import { ArenaMotion } from '@/components/arena-motion'
 

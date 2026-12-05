@@ -1,5 +1,5 @@
 import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile as updateAuthProfile } from 'firebase/auth'
-import { collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, type Unsubscribe } from 'firebase/firestore'
 import { createAuth, createDb } from './client'
 
 export const gameCatalog = ['Apex Legends', 'BGMI', 'Call of Duty', 'Counter-Strike 2', 'Dota 2', 'Fortnite', 'League of Legends', 'Overwatch 2', 'Rocket League', 'Valorant']
@@ -66,5 +66,55 @@ export type PostMedia = { url: string; publicId: string; assetId: string; resour
 export function createPostDraft(uid: string, body: string, visibility: string, media: PostMedia[] = []) {
   const post = doc(collection(db(), 'posts'))
   return setDoc(post, { authorId: uid, body, visibility, media, createdAt: serverTimestamp(), deletedAt: null }).then(() => post.id)
+}
+
+export type RecruitmentRequest = {
+  id: string
+  teamId: string
+  teamName: string
+  teamHandle: string
+  playerId: string
+  playerName: string
+  playerHandle: string
+  game: string
+  role: string
+  message: string
+  status: 'pending' | 'accepted' | 'declined'
+  createdAt: Date | null
+}
+
+export function watchRecruitmentRequests(uid: string, accountType: 'player' | 'team', onRows: (rows: RecruitmentRequest[]) => void, onError: () => void): Unsubscribe {
+  const ownerField = accountType === 'team' ? 'teamId' : 'playerId'
+  const requests = query(collection(db(), 'recruitmentRequests'), where(ownerField, '==', uid), orderBy('createdAt', 'desc'), limit(50))
+  return onSnapshot(requests, (snapshot) => onRows(snapshot.docs.map((item) => {
+    const data = item.data()
+    return {
+      id: item.id,
+      teamId: String(data.teamId ?? ''), teamName: String(data.teamName ?? 'Esports team'), teamHandle: String(data.teamHandle ?? ''),
+      playerId: String(data.playerId ?? ''), playerName: String(data.playerName ?? 'Player'), playerHandle: String(data.playerHandle ?? ''),
+      game: String(data.game ?? ''), role: String(data.role ?? ''), message: String(data.message ?? ''),
+      status: data.status === 'accepted' || data.status === 'declined' ? data.status : 'pending',
+      createdAt: data.createdAt?.toDate?.() ?? null,
+    }
+  })), onError)
+}
+
+export async function sendRecruitmentRequest(input: Omit<RecruitmentRequest, 'id' | 'status' | 'createdAt'>) {
+  const requests = collection(db(), 'recruitmentRequests')
+  const existing = await getDocs(query(requests, where('teamId', '==', input.teamId), where('playerId', '==', input.playerId), limit(1)))
+  const current = existing.docs[0]
+  if (current && current.data().status !== 'declined') {
+    throw new Error(current.data().status === 'accepted' ? 'This player already accepted your recruitment request.' : 'Your team already has an open request with this player.')
+  }
+  if (current) {
+    await updateDoc(current.ref, { game: input.game, role: input.role, message: input.message, status: 'pending', updatedAt: serverTimestamp() })
+    return current.id
+  }
+  const created = await addDoc(requests, { ...input, status: 'pending', createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+  return created.id
+}
+
+export async function respondToRecruitmentRequest(requestId: string, status: 'accepted' | 'declined') {
+  await updateDoc(doc(db(), 'recruitmentRequests', requestId), { status, updatedAt: serverTimestamp() })
 }
 

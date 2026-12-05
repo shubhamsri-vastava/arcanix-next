@@ -30,6 +30,16 @@ service cloud.firestore {
       let player = get(/databases/$(database)/documents/users/$(uid)).data;
       return verified() && player.isDiscoverable == true && player.profileVisibility == 'public' && player.isSuspended == false;
     }
+    function activeTeam(uid) {
+      let team = get(/databases/$(database)/documents/users/$(uid)).data;
+      return verified() && team.accountType == 'team' && team.isSuspended == false;
+    }
+    function recruitingPlayer(uid) {
+      let player = get(/databases/$(database)/documents/users/$(uid)).data;
+      return verified() && player.accountType == 'player' && player.isDiscoverable == true
+        && player.profileVisibility == 'public' && player.isSuspended == false
+        && player.availability in ['open','limited'];
+    }
 
     match /users/{uid} {
       allow get: if owner(uid) || admin() || publicPlayer(uid);
@@ -105,6 +115,36 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
       }
+    }
+    match /recruitmentRequests/{id} {
+      allow get, list: if admin() || (verified() && (resource.data.teamId == request.auth.uid || resource.data.playerId == request.auth.uid));
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['teamId','teamName','teamHandle','playerId','playerName','playerHandle','game','role','message','status','createdAt','updatedAt'])
+        && request.resource.data.keys().hasAll(['teamId','teamName','teamHandle','playerId','playerName','playerHandle','game','role','message','status','createdAt','updatedAt'])
+        && request.resource.data.teamId == request.auth.uid
+        && request.resource.data.playerId is string && request.resource.data.playerId != request.auth.uid
+        && activeTeam(request.auth.uid) && recruitingPlayer(request.resource.data.playerId)
+        && request.resource.data.teamName is string && request.resource.data.teamName.size() <= 100
+        && request.resource.data.teamHandle is string && request.resource.data.teamHandle.size() <= 30
+        && request.resource.data.playerName is string && request.resource.data.playerName.size() <= 100
+        && request.resource.data.playerHandle is string && request.resource.data.playerHandle.size() <= 30
+        && request.resource.data.game is string && request.resource.data.game.size() <= 100
+        && request.resource.data.role is string && request.resource.data.role.size() <= 100
+        && request.resource.data.message is string && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 1000
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if verified()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+        && resource.data.playerId == request.auth.uid && resource.data.status == 'pending'
+        && request.resource.data.status in ['accepted','declined'] && request.resource.data.updatedAt == request.time
+        || (verified() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['game','role','message','status','updatedAt'])
+          && resource.data.teamId == request.auth.uid && resource.data.status == 'declined'
+          && request.resource.data.status == 'pending'
+          && request.resource.data.game is string && request.resource.data.game.size() <= 100
+          && request.resource.data.role is string && request.resource.data.role.size() <= 100
+          && request.resource.data.message is string && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 1000
+          && request.resource.data.updatedAt == request.time);
+      allow delete: if false;
     }
     match /{document=**} { allow read, write: if false; }
   }
