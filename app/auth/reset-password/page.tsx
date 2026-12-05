@@ -13,7 +13,7 @@ export default function ResetPasswordPage() {
   const [code, setCode] = useState('')
   useEffect(() => {
     const oobCode = new URLSearchParams(window.location.search).get('oobCode')
-    if (!isFirebaseConfigured()) { setReady(true); setMessage('Password reset is unavailable until Firebase is configured.'); return }
+    if (!isFirebaseConfigured()) { setReady(true); setMessage('Password reset is temporarily unavailable. Please try again later.'); return }
     if (!oobCode) { setReady(true); setMessage('This reset link is invalid or expired. Request a fresh reset email.'); return }
     setCode(oobCode)
     void verifyPasswordResetCode(createAuth(), oobCode).then(() => setReady(true)).catch(() => { setReady(true); setMessage('This reset link is invalid or expired. Request a fresh reset email.') })
@@ -28,5 +28,5 @@ export default function ResetPasswordPage() {
     catch { setMessage('The password could not be updated. Request a fresh reset link and try again.') }
     setBusy(false)
   }
-  return <main className="reset-page"><form className="reset-card" onSubmit={save}><p className="eyebrow">ARCANIX ACCOUNT SECURITY</p><h1>Choose a new password.</h1>{!ready ? <p className="status-block">Checking your reset link…</p> : updated ? <p className="message success" role="status">{message}</p> : message ? <p className="message" role="status">{message}</p> : <><label>NEW PASSWORD<input name="password" type="password" minLength={8} maxLength={72} autoComplete="new-password" required /></label><label>CONFIRM PASSWORD<input name="confirmation" type="password" minLength={8} maxLength={72} autoComplete="new-password" required /></label><button className="cta" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></>}<Link href="/?auth=login">Return to sign in</Link><Link href="/?auth=recovery">Request a fresh reset email</Link></form></main>
+  return <main className="reset-page"><form className="reset-card" onSubmit={save}><p className="eyebrow">ARCANIX ACCOUNT SECURITY</p><h1>Choose a new password.</h1>{!ready ? <p className="status-block">Checking your password reset link…</p> : updated ? <p className="message success" role="status">{message}</p> : message ? <p className="message" role="status">{message}</p> : <><label>NEW PASSWORD<input name="password" type="password" minLength={8} maxLength={72} autoComplete="new-password" required /></label><label>CONFIRM PASSWORD<input name="confirmation" type="password" minLength={8} maxLength={72} autoComplete="new-password" required /></label><button className="cta" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></>}<Link href="/?auth=login">Return to sign in</Link><Link href="/?auth=recovery">Request a fresh reset email</Link></form></main>
 }

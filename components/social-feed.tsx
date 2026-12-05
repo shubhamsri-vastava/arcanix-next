@@ -39,7 +39,13 @@ export function uploadToCloudinary(file: File, token: string, onProgress: (value
       request.onload = () => {
         let response: CloudinaryUpload & { error?: { message?: string } }
         try { response = JSON.parse(request.responseText) as typeof response } catch { reject(new Error('Cloudinary returned an unreadable response.')); return }
-        if (request.status < 200 || request.status >= 300 || !response.secure_url || !response.asset_id) { reject(new Error(response.error?.message || 'Cloudinary could not upload this file.')); return }
+        if (request.status < 200 || request.status >= 300 || !response.secure_url || !response.asset_id) {
+          const cloudError = response.error?.message || ''
+          reject(new Error(/invalid cloud_name/i.test(cloudError)
+            ? 'Photo and video uploads are temporarily misconfigured. Try again later.'
+            : cloudError || 'Photo or video upload failed. Check your connection and try again.'))
+          return
+        }
         onProgress(100)
         resolve(response)
       }

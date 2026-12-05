@@ -21,12 +21,12 @@ export function AdminWorkspace() {
   const [message, setMessage] = useState('')
 
   useEffect(() => {
-    if (!isFirebaseConfigured()) { setChecking(false); setMessage('Firebase is not configured for this deployment.'); return }
+    if (!isFirebaseConfigured()) { setChecking(false); setMessage('Arcanix accounts are unavailable for this deployment.'); return }
     return onAuthStateChanged(createAuth(), async (account) => {
       setChecking(true); setAdmin(false); setMessage('')
       setUser(account)
       if (!account) { setAdmin(false); setChecking(false); return }
-      if (!account.emailVerified) { setAdmin(false); setMessage('Verify this Firebase account email before opening the admin workspace.'); setChecking(false); return }
+      if (!account.emailVerified) { setAdmin(false); setMessage('Verify your Arcanix email before opening the admin workspace.'); setChecking(false); return }
       try { setAdmin((await getDoc(doc(createDb(), 'admins', account.uid))).exists()) }
       catch { setAdmin(false); setMessage('Could not check your administrator access. Try again after signing in.') }
       setChecking(false)
@@ -51,7 +51,7 @@ export function AdminWorkspace() {
         return { id: row.id, authorId: String(data.authorId ?? ''), body: String(data.body ?? ''), visibility: String(data.visibility ?? 'public'), createdAt: data.createdAt?.toDate?.() ?? null }
       }))
     } catch {
-      setMessage('The admin workspace could not load. Check that this account has an admin grant and the latest Firestore rules are deployed.')
+      setMessage('The admin workspace could not load. Confirm this account has administrator access, then try again.')
     }
   }
 
@@ -80,7 +80,7 @@ export function AdminWorkspace() {
   }
 
   async function removePost(post: Post) {
-    if (!window.confirm('Remove this post from Arcanix? This deletes the Firestore post document.')) return
+    if (!window.confirm('Remove this post from Arcanix? This permanently removes the post from Arcanix.')) return
     setBusyId(post.id); setMessage('')
     try { await deleteDoc(doc(createDb(), 'posts', post.id)); setPosts((current) => current.filter((item) => item.id !== post.id)); setMessage('Post removed.') }
     catch { setMessage('Could not remove this post. Check permissions and try again.') }
@@ -88,13 +88,13 @@ export function AdminWorkspace() {
   }
 
   return <main className="admin-shell">
-    <header className="admin-top"><Link className="brand" href="/"><b>A</b> ARCANIX</Link><span>CONTROL ROOM / FIREBASE</span><Link className="admin-back" href="/">Back to the network ↗</Link></header>
-    <section className="admin-heading"><p className="eyebrow">TRUSTED OPERATIONS</p><h1>Admin <em>workspace.</em></h1><p>Moderate the player directory and public arena. Changes are protected by Firestore rules and the admin grant on your Firebase account.</p></section>
-    {checking ? <div className="admin-notice">Verifying your Firebase session…</div> : !user ? <div className="admin-notice"><h2>Sign in with your Arcanix Firebase account.</h2><Link className="cta" href="/?auth=login&role=admin">Admin sign in ↗</Link></div> : !admin ? <div className="admin-notice"><h2>Administrator access is not enabled for this account.</h2><p>A Firebase project owner must provision an <code>admins/{user.uid}</code> document in Firestore. Client accounts cannot grant themselves access.</p><Link className="admin-back" href="/">Return to Arcanix</Link></div> : <>
-      <div className="admin-overview"><article><span>PLAYER & TEAM ACCOUNTS</span><strong>{players.length}</strong><small>Latest 100 accounts</small></article><article><span>ARENA POSTS</span><strong>{posts.length}</strong><small>Latest 100 posts</small></article><article><span>ADMIN ID</span><strong>{user.uid.slice(0, 8)}…</strong><small>Firebase UID</small></article></div>
+    <header className="admin-top"><Link className="brand" href="/"><b>A</b> ARCANIX</Link><span>ARCANIX CONTROL ROOM</span><Link className="admin-back" href="/">Back to the network ↗</Link></header>
+    <section className="admin-heading"><p className="eyebrow">TRUSTED OPERATIONS</p><h1>Admin <em>workspace.</em></h1><p>Moderate the player directory and public arena. Changes are protected by Arcanix access controls and an administrator grant.</p></section>
+    {checking ? <div className="admin-notice">Verifying your Arcanix session…</div> : !user ? <div className="admin-notice"><h2>Sign in with your Arcanix administrator account.</h2><Link className="cta" href="/?auth=login&role=admin">Admin sign in ↗</Link></div> : !admin ? <div className="admin-notice"><h2>Administrator access is not enabled for this account.</h2><p>The Arcanix owner must grant this account administrator access. Player and team accounts cannot grant themselves admin rights.</p><Link className="admin-back" href="/">Return to Arcanix</Link></div> : <>
+      <div className="admin-overview"><article><span>PLAYER & TEAM ACCOUNTS</span><strong>{players.length}</strong><small>Latest 100 accounts</small></article><article><span>ARENA POSTS</span><strong>{posts.length}</strong><small>Latest 100 posts</small></article><article><span>ADMIN ID</span><strong>{user.uid.slice(0, 8)}…</strong><small>ADMIN ID</small></article></div>
       <div className="admin-toolbar"><div className="admin-tabs"><button className={tab === 'players' ? 'selected' : ''} onClick={() => setTab('players')}>Accounts</button><button className={tab === 'posts' ? 'selected' : ''} onClick={() => setTab('posts')}>Posts</button></div><button className="admin-refresh" onClick={() => void refresh()}>Refresh data ↻</button></div>
       {message && <p className="admin-message" role="status">{message}</p>}
-      {tab === 'players' ? <section className="admin-records"><div className="admin-record-heading"><span>PLAYER & TEAM NETWORK</span><span>EDIT PROFILE · DISCOVERY · SAFETY</span></div>{players.map((player) => <PlayerEditor key={player.id} player={player} busy={busyId === player.id} onChange={(next) => setPlayers((current) => current.map((row) => row.id === next.id ? next : row))} onSave={() => void savePlayer(player)} />)}{players.length === 0 && <p className="admin-notice">No Firebase accounts yet.</p>}</section> : <section className="admin-records"><div className="admin-record-heading"><span>ARENA MODERATION</span><span>EDIT OR REMOVE POSTS</span></div>{posts.map((post) => <PostEditor key={post.id} post={post} busy={busyId === post.id} onChange={(next) => setPosts((current) => current.map((row) => row.id === next.id ? next : row))} onSave={() => void savePost(post)} onRemove={() => void removePost(post)} />)}{posts.length === 0 && <p className="admin-notice">No Firestore posts yet.</p>}</section>}
+      {tab === 'players' ? <section className="admin-records"><div className="admin-record-heading"><span>PLAYER & TEAM NETWORK</span><span>EDIT PROFILE · DISCOVERY · SAFETY</span></div>{players.map((player) => <PlayerEditor key={player.id} player={player} busy={busyId === player.id} onChange={(next) => setPlayers((current) => current.map((row) => row.id === next.id ? next : row))} onSave={() => void savePlayer(player)} />)}{players.length === 0 && <p className="admin-notice">No player or team accounts yet.</p>}</section> : <section className="admin-records"><div className="admin-record-heading"><span>ARENA MODERATION</span><span>EDIT OR REMOVE POSTS</span></div>{posts.map((post) => <PostEditor key={post.id} post={post} busy={busyId === post.id} onChange={(next) => setPosts((current) => current.map((row) => row.id === next.id ? next : row))} onSave={() => void savePost(post)} onRemove={() => void removePost(post)} />)}{posts.length === 0 && <p className="admin-notice">No posts yet.</p>}</section>}
     </>}
   </main>
 }
