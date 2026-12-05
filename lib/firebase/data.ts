@@ -13,7 +13,9 @@ export async function createPlayerAccount(email: string, password: string, displ
   const credential = await createUserWithEmailAndPassword(auth, email, password)
   try {
     await updateAuthProfile(credential.user, { displayName })
-    await sendEmailVerification(credential.user, { url: `${window.location.origin}/auth/callback` })
+    // Use Firebase's built-in action handler so Vercel preview hostnames do not
+    // fail with auth/unauthorized-continue-uri during account creation.
+    await sendEmailVerification(credential.user)
     await runTransaction(db(), async (tx) => {
       const username = doc(db(), 'usernames', handle)
       if ((await tx.get(username)).exists()) throw new Error('handle-taken')
