@@ -7,7 +7,7 @@ import { createDb } from '@/lib/firebase/client'
 import { createPostDraft, type PlayerData, type PostMedia } from '@/lib/firebase/data'
 
 type Preview = { key: string; file: File; url: string }
-type FeedPost = { id: string; authorId: string; body: string; visibility: string; media: PostMedia[]; createdAt: Date | null; authorName: string; handle: string; headline: string }
+type FeedPost = { id: string; authorId: string; body: string; visibility: string; media: PostMedia[]; createdAt: Date | null; authorName: string; handle: string; headline: string; authorType: 'player' | 'team' }
 type CloudinaryUpload = { secure_url: string; public_id: string; asset_id: string; resource_type: 'image' | 'video'; format: string; bytes: number; width?: number; height?: number; duration?: number }
 
 const MAX_FILES = 4
@@ -48,7 +48,7 @@ function uploadToCloudinary(file: File, token: string, onProgress: (value: numbe
   })
 }
 
-export function SocialFeed({ user, profile, onSignIn }: { user: User | null; profile: Pick<PlayerData, 'id' | 'displayName' | 'headline' | 'primaryGameId' | 'rankLabel'> | null; onSignIn: () => void }) {
+export function SocialFeed({ user, profile, onSignIn }: { user: User | null; profile: Pick<PlayerData, 'id' | 'accountType' | 'displayName' | 'headline' | 'primaryGameId' | 'rankLabel'> | null; onSignIn: () => void }) {
   const [posts, setPosts] = useState<FeedPost[]>([])
   const [feedFilter, setFeedFilter] = useState<'all' | 'highlights' | 'updates'>('all')
   const [previews, setPreviews] = useState<Preview[]>([])
@@ -78,14 +78,14 @@ export function SocialFeed({ user, profile, onSignIn }: { user: User | null; pro
     const feedQuery = query(collection(createDb(), 'posts'), where('visibility', '==', 'public'), orderBy('createdAt', 'desc'), limit(30))
     return onSnapshot(feedQuery, async (snapshot) => {
       try {
-        const authors = new Map<string, { name: string; handle: string; headline: string }>()
+        const authors = new Map<string, { name: string; handle: string; headline: string; accountType: 'player' | 'team' }>()
         await Promise.all([...new Set(snapshot.docs.map((row) => String(row.data().authorId ?? '')))].filter(Boolean).map(async (uid) => {
           const author = await getDoc(doc(createDb(), 'users', uid))
-          if (author.exists()) { const data = author.data(); authors.set(uid, { name: String(data.displayName || 'Arcanix player'), handle: String(data.handle || ''), headline: String(data.headline || '') }) }
+          if (author.exists()) { const data = author.data(); authors.set(uid, { name: String(data.displayName || 'Arcanix player'), handle: String(data.handle || ''), headline: String(data.headline || ''), accountType: data.accountType === 'team' ? 'team' : 'player' }) }
         }))
         setPosts(snapshot.docs.filter((row) => row.data().deletedAt == null).map((row) => {
           const data = row.data(), author = authors.get(String(data.authorId))
-          return { id: row.id, authorId: String(data.authorId), body: String(data.body || ''), visibility: String(data.visibility || 'public'), media: Array.isArray(data.media) ? data.media as PostMedia[] : [], createdAt: data.createdAt?.toDate?.() ?? null, authorName: author?.name || 'Arcanix player', handle: author?.handle || '', headline: author?.headline || '' }
+          return { id: row.id, authorId: String(data.authorId), body: String(data.body || ''), visibility: String(data.visibility || 'public'), media: Array.isArray(data.media) ? data.media as PostMedia[] : [], createdAt: data.createdAt?.toDate?.() ?? null, authorName: author?.name || 'Arcanix player', handle: author?.handle || '', headline: author?.headline || '', authorType: author?.accountType || 'player' }
         }))
         setFeedError('')
       } catch { setFeedError('The feed could not load. Check your connection and try again.') }
@@ -182,10 +182,10 @@ export function SocialFeed({ user, profile, onSignIn }: { user: User | null; pro
     <div className="arena-layout">
       <aside className="arena-rail" aria-label="Player profile summary">
         <article className="mini-profile-card">
-          <div className="mini-cover"><span>PLAYER CARD / 001</span></div>
+          <div className="mini-cover"><span>{profile?.accountType === 'team' ? 'TEAM HQ / 001' : 'PLAYER CARD / 001'}</span></div>
           <div className="mini-avatar">{profile ? initials(profile.displayName) : 'A'}</div>
-          <h3>{profile?.displayName || 'Your player identity'}</h3>
-          <p>{profile?.headline || 'Find your role. Make your next move.'}</p>
+          <h3>{profile?.displayName || 'Your esports identity'}</h3>
+          <p>{profile?.headline || (profile?.accountType === 'team' ? 'Recruit. Compete. Build a roster.' : 'Find your role. Make your next move.')}</p>
           <div className="mini-profile-meta">{profile?.primaryGameId || 'CHOOSE YOUR GAME'}<span>{profile?.rankLabel || 'RANK YOUR SKILL'}</span></div>
           {user ? <a className="rail-action" href="#talent">Explore players <span>↗</span></a> : <button className="rail-action" onClick={onSignIn}>Build your player card <span>↗</span></button>}
         </article>
@@ -203,7 +203,7 @@ export function SocialFeed({ user, profile, onSignIn }: { user: User | null; pro
 
         <div className="feed-tabs" role="tablist" aria-label="Filter arena updates"><button type="button" role="tab" aria-selected={feedFilter === 'all'} className={feedFilter === 'all' ? 'active' : ''} onClick={() => setFeedFilter('all')}>For you</button><button type="button" role="tab" aria-selected={feedFilter === 'highlights'} className={feedFilter === 'highlights' ? 'active' : ''} onClick={() => setFeedFilter('highlights')}>Highlights</button><button type="button" role="tab" aria-selected={feedFilter === 'updates'} className={feedFilter === 'updates' ? 'active' : ''} onClick={() => setFeedFilter('updates')}>Updates</button><span className="feed-count">{visiblePosts.length} POSTS</span></div>
         {loading ? <div className="feed-empty"><span className="loading-orbit" /><p>Loading the arena…</p></div> : feedError ? <div className="feed-empty feed-error"><strong>Feed connection paused</strong><p>{feedError}</p></div> : visiblePosts.length === 0 ? <div className="feed-empty"><span className="empty-mark">A</span><p className="eyebrow">{posts.length === 0 ? 'FIRST ROUND / ZERO POSTS' : feedFilter === 'highlights' ? 'NO HIGHLIGHTS IN THIS VIEW' : 'NO UPDATES IN THIS VIEW'}</p><h3>{posts.length === 0 ? 'The next highlight starts here.' : feedFilter === 'highlights' ? 'No clips in this feed yet.' : 'No text updates in this feed yet.'}</h3><p>{user ? posts.length === 0 ? 'Share a scrim moment, tournament result, roster call, or the clip you are proud of.' : 'Try another feed filter to see more updates.' : 'Sign in to find the community and catch the next play.'}</p>{user ? <button className="link" onClick={() => document.getElementById('arena-post')?.focus()}>Start the conversation ↓</button> : <button className="link" onClick={onSignIn}>Enter the arena ↗</button>}</div> : <div className="arena-post-list">{visiblePosts.map((post) => <article className="arena-post" key={post.id}>
-          <div className="post-author"><div className="post-avatar">{initials(post.authorName)}</div><div><a className="post-author-name" href={post.handle ? `/players/${encodeURIComponent(post.handle)}` : '#talent'}>{post.authorName}</a><span>@{post.handle || 'player'}{post.headline ? ` · ${post.headline}` : ''}</span></div><span className="post-kind">ARENA UPDATE</span></div>
+          <div className="post-author"><div className="post-avatar">{initials(post.authorName)}</div><div><a className="post-author-name" href={post.handle ? `/players/${encodeURIComponent(post.handle)}` : '#talent'}>{post.authorName}</a><span>@{post.handle || 'player'}{post.headline ? ` · ${post.headline}` : ''}</span></div><span className={`post-kind ${post.authorType}`}>{post.authorType === 'team' ? 'TEAM UPDATE' : 'PLAYER UPDATE'}</span></div>
           {post.body && <p className="post-body">{post.body}</p>}
           {post.media.length > 0 && <div className={`post-gallery gallery-${Math.min(post.media.length, 4)}`}>{post.media.slice(0, 4).map((media) => media.resourceType === 'video' ? <video key={media.assetId} src={media.url} controls playsInline preload="metadata" /> : <img key={media.assetId} src={media.url} alt={`${post.authorName} esports highlight`} loading="lazy" />)}</div>}
           <div className="post-metadata"><span>{post.createdAt ? post.createdAt.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Just now'}</span><span>·</span><span>{post.visibility === 'private' ? 'Only me' : 'Public post'}</span>{post.media.length > 0 && <><span>·</span><span>{post.media.length} {post.media.some((item) => item.resourceType === 'video') ? 'media' : 'photo'}</span></>}</div>

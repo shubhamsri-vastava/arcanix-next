@@ -6,9 +6,9 @@ export const gameCatalog = ['Apex Legends', 'BGMI', 'Call of Duty', 'Counter-Str
 const db = () => createDb()
 const userRef = (id: string) => doc(db(), 'users', id)
 const child = (uid: string, name: string) => collection(db(), 'users', uid, name)
-export type PlayerData = { id: string; handle: string; displayName: string; headline: string | null; bio: string | null; city: string | null; countryCode: string | null; isDiscoverable: boolean; profileVisibility: 'public' | 'members' | 'private'; primaryGameId: string; primaryRole: string; rankLabel: string; availability: string; avatarPath: string; skills: Array<{ id: string; gameId: string; roleName: string; rankLabel: string; yearsExperience: number | null }>; achievements: Array<{ id: string; title: string; issuer: string | null; placement: string | null; achievedOn: string | null }>; experience: Array<{ id: string; title: string; teamName: string | null; description: string | null; startedOn: string | null; endedOn: string | null; isCurrent: boolean }> }
+export type PlayerData = { id: string; accountType: 'player' | 'team'; handle: string; displayName: string; headline: string | null; bio: string | null; city: string | null; countryCode: string | null; isDiscoverable: boolean; profileVisibility: 'public' | 'members' | 'private'; primaryGameId: string; primaryRole: string; rankLabel: string; availability: string; avatarPath: string; skills: Array<{ id: string; gameId: string; roleName: string; rankLabel: string; yearsExperience: number | null }>; achievements: Array<{ id: string; title: string; issuer: string | null; placement: string | null; achievedOn: string | null }>; experience: Array<{ id: string; title: string; teamName: string | null; description: string | null; startedOn: string | null; endedOn: string | null; isCurrent: boolean }> }
 
-export async function createPlayerAccount(email: string, password: string, displayName: string, handle: string) {
+export async function createPlayerAccount(email: string, password: string, displayName: string, handle: string, accountType: 'player' | 'team' = 'player', isDiscoverable = true) {
   const auth = createAuth()
   const credential = await createUserWithEmailAndPassword(auth, email, password)
   try {
@@ -18,7 +18,7 @@ export async function createPlayerAccount(email: string, password: string, displ
       const username = doc(db(), 'usernames', handle)
       if ((await tx.get(username)).exists()) throw new Error('handle-taken')
       tx.set(username, { uid: credential.user.uid, createdAt: serverTimestamp() })
-      tx.set(userRef(credential.user.uid), { handle, displayName, headline: null, bio: null, city: null, countryCode: null, isDiscoverable: false, profileVisibility: 'public', isSuspended: false, primaryGameId: '', primaryRole: '', rankLabel: '', availability: 'open', avatarPath: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+      tx.set(userRef(credential.user.uid), { accountType, handle, displayName, headline: null, bio: null, city: null, countryCode: null, isDiscoverable, profileVisibility: 'public', isSuspended: false, primaryGameId: '', primaryRole: '', rankLabel: '', availability: 'open', avatarPath: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
     })
     return credential.user
   } catch (error) {
@@ -33,14 +33,14 @@ export async function loadPlayer(uid: string): Promise<PlayerData | null> {
   const data = snapshot.data()
   const [skills, achievements, experience] = await Promise.all(['skills', 'achievements', 'experience'].map((name) => getDocs(query(child(uid, name), orderBy(name === 'skills' ? 'isPrimary' : 'createdAt', 'desc'))).catch(() => null)))
   const rows = (value: typeof skills) => value?.docs.map((row) => ({ id: row.id, ...row.data() })) ?? []
-  return { id: uid, handle: data.handle, displayName: data.displayName, headline: data.headline ?? null, bio: data.bio ?? null, city: data.city ?? null, countryCode: data.countryCode ?? null, isDiscoverable: data.isDiscoverable === true, profileVisibility: data.profileVisibility ?? 'public', primaryGameId: data.primaryGameId ?? '', primaryRole: data.primaryRole ?? '', rankLabel: data.rankLabel ?? '', availability: data.availability ?? 'open', avatarPath: data.avatarPath ?? '', skills: rows(skills) as PlayerData['skills'], achievements: rows(achievements) as PlayerData['achievements'], experience: rows(experience) as PlayerData['experience'] }
+  return { id: uid, accountType: data.accountType === 'team' ? 'team' as const : 'player' as const, handle: data.handle, displayName: data.displayName, headline: data.headline ?? null, bio: data.bio ?? null, city: data.city ?? null, countryCode: data.countryCode ?? null, isDiscoverable: data.isDiscoverable === true, profileVisibility: data.profileVisibility ?? 'public', primaryGameId: data.primaryGameId ?? '', primaryRole: data.primaryRole ?? '', rankLabel: data.rankLabel ?? '', availability: data.availability ?? 'open', avatarPath: data.avatarPath ?? '', skills: rows(skills) as PlayerData['skills'], achievements: rows(achievements) as PlayerData['achievements'], experience: rows(experience) as PlayerData['experience'] }
 }
 
 export async function loadDirectory(uid: string) {
   const snapshot = await getDocs(query(collection(db(), 'users'), where('isDiscoverable', '==', true), where('profileVisibility', '==', 'public'), where('isSuspended', '==', false), orderBy('updatedAt', 'desc'), limit(48)))
   return snapshot.docs.filter((row) => row.id !== uid).map((row) => {
     const data = row.data()
-    return { id: row.id, handle: data.handle, displayName: data.displayName, headline: data.headline ?? null, city: data.city ?? null, countryCode: data.countryCode ?? null, roles: data.primaryRole ? [data.primaryRole] : [] }
+    return { id: row.id, accountType: data.accountType === 'team' ? 'team' as const : 'player' as const, handle: data.handle, displayName: data.displayName, headline: data.headline ?? null, city: data.city ?? null, countryCode: data.countryCode ?? null, game: data.primaryGameId ?? '', availability: data.availability ?? 'open', roles: data.primaryRole ? [data.primaryRole] : [] }
   })
 }
 

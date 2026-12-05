@@ -1,6 +1,6 @@
 # Arcanix
 
-The professional network for esports players, teams, and opportunities. Built with Next.js, Firebase Authentication and Cloud Firestore.
+The professional network for esports players, teams, and opportunities. Built with Next.js, Firebase Authentication, Cloud Firestore, and Cloudinary.
 
 ## Local setup
 
@@ -12,6 +12,10 @@ The professional network for esports players, teams, and opportunities. Built wi
 
 Deploy Firestore rules and indexes with `npx firebase-tools deploy --only firestore:rules,firestore:indexes --project arcanix-bd611` (use `npx.cmd` in Windows PowerShell). Arcanix uses Firebase Authentication and Firestore; Cloudinary stores post photos and videos.
 
+## Player and team network
+
+Players and teams can create separate profile types, add their game and roles, turn discovery on or off, and publish updates to the live Firestore feed. The directory filters player and team accounts so either side can search the other. Verified members can open participant-only direct conversations from public profiles; messages are saved in Firestore and stream live.
+
 ## Player feed media
 
 The home page includes the public player feed. Verified players can publish text and up to four photos or videos. Photos may be JPG, PNG, WebP, or AVIF (12 MB max each); video may be MP4, WebM, or MOV (50 MB max each). Upload progress, local previews, and clear retry errors are shown. The feed stores Cloudinary's secure URL, asset/public IDs, type, format, dimensions, byte count, and video duration with each Firestore post. Likes and comments are stored in per-post subcollections and limited by Firestore rules. Cloudinary delivery URLs are public, so Firestore rules reject media on private posts; publish only media you are comfortable making public. Text-only posts may be private.
@@ -22,11 +26,12 @@ Until Cloudinary variables and a signed preset are configured, the composer rema
 
 ## Data model
 
-- `users/{uid}` stores public player-card fields and account visibility.
+- `users/{uid}` stores player or team account identity, game and recruiting details, and account visibility.
 - `users/{uid}/skills`, `achievements`, and `experience` store profile sections.
 - `usernames/{handle}` reserves unique handles transactionally.
-- `posts/{postId}` stores player updates and visibility.
-- `/admin` provides player-profile moderation and post editing. Firestore rules check for `admins/{uid}`; only a Firebase project owner should create that document in the Firebase Console. Client writes to `admins` are denied, so users cannot grant themselves admin access.
+- `posts/{postId}` stores player or team updates, media, and visibility.
+- `conversations/{uidA_uidB}` and its `messages` subcollection store verified member chats. Firestore rules restrict reads and writes to the two conversation participants.
+- `/admin` provides player/team profile moderation and post editing. Access requires a verified Firebase email and a project-owner-provisioned `admins/{uid}` document. Player and team accounts cannot grant themselves admin access.
 - Security rules require verified sign-in for discovery and enforce owner writes and profile visibility.
 
 The previous Supabase database design files are retained under `docs/database` as migration history; the running app no longer imports Supabase.
