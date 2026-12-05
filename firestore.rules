@@ -3,6 +3,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function owner(uid) { return signedIn() && request.auth.uid == uid; }
+    // Admin grants are provisioned out of band by a Firebase project owner.
+    // Client SDK users can read only their own grant and can never create or edit grants.
+    function admin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
     function verified() { return signedIn() && request.auth.token.email_verified == true; }
     function validMediaItem(item) {
       return item is map && item.keys().hasOnly(['url','publicId','assetId','resourceType','format','bytes','width','height','duration'])
@@ -29,16 +32,17 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow get: if owner(uid) || publicPlayer(uid);
-      allow list: if verified() && resource.data.isDiscoverable == true && resource.data.profileVisibility == 'public' && resource.data.isSuspended == false;
-      allow create: if owner(uid) && request.resource.data.keys().hasOnly(['handle','displayName','email','headline','bio','city','countryCode','isDiscoverable','profileVisibility','isSuspended','createdAt','updatedAt','primaryGameId','primaryRole','rankLabel','availability','avatarPath']) && request.resource.data.isSuspended == false && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.handle)).data.uid == request.auth.uid;
-      allow update: if owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handle','displayName','headline','bio','city','countryCode','isDiscoverable','profileVisibility','updatedAt','primaryGameId','primaryRole','rankLabel','availability','avatarPath']) && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.handle)).data.uid == request.auth.uid;
-      allow delete: if false;
-      match /skills/{id} { allow read: if owner(uid) || publicPlayer(uid); allow write: if owner(uid); }
-      match /achievements/{id} { allow read: if owner(uid) || publicPlayer(uid); allow write: if owner(uid); }
-      match /experience/{id} { allow read: if owner(uid) || publicPlayer(uid); allow write: if owner(uid); }
-      match /settings/{id} { allow read, write: if owner(uid); }
+      allow get: if owner(uid) || admin() || publicPlayer(uid);
+      allow list: if admin() || (verified() && resource.data.isDiscoverable == true && resource.data.profileVisibility == 'public' && resource.data.isSuspended == false);
+      allow create: if admin() || (owner(uid) && request.resource.data.keys().hasOnly(['handle','displayName','email','headline','bio','city','countryCode','isDiscoverable','profileVisibility','isSuspended','createdAt','updatedAt','primaryGameId','primaryRole','rankLabel','availability','avatarPath']) && request.resource.data.isSuspended == false && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.handle)).data.uid == request.auth.uid);
+      allow update: if admin() || (owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handle','displayName','headline','bio','city','countryCode','isDiscoverable','profileVisibility','updatedAt','primaryGameId','primaryRole','rankLabel','availability','avatarPath']) && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.handle)).data.uid == request.auth.uid);
+      allow delete: if admin();
+      match /skills/{id} { allow read: if admin() || owner(uid) || publicPlayer(uid); allow write: if admin() || owner(uid); }
+      match /achievements/{id} { allow read: if admin() || owner(uid) || publicPlayer(uid); allow write: if admin() || owner(uid); }
+      match /experience/{id} { allow read: if admin() || owner(uid) || publicPlayer(uid); allow write: if admin() || owner(uid); }
+      match /settings/{id} { allow read, write: if admin() || owner(uid); }
     }
+    match /admins/{uid} { allow get: if owner(uid); allow list, create, update, delete: if false; }
     match /usernames/{handle} {
       allow get: if signedIn();
       allow list: if false;
@@ -46,24 +50,24 @@ service cloud.firestore {
       allow update: if signedIn() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid;
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
-    match /games/{id} { allow read: if verified() && resource.data.isActive == true; allow write: if false; }
+    match /games/{id} { allow read: if admin() || (verified() && resource.data.isActive == true); allow write: if admin(); }
     match /posts/{id} {
-      allow read: if verified() && (resource.data.authorId == request.auth.uid || resource.data.visibility == 'public');
+      allow read: if admin() || (verified() && (resource.data.authorId == request.auth.uid || resource.data.visibility == 'public'));
       allow create: if verified() && request.resource.data.keys().hasOnly(['authorId','body','visibility','media','createdAt','deletedAt']) && request.resource.data.authorId == request.auth.uid && request.resource.data.body is string && request.resource.data.body.size() <= 5000 && request.resource.data.visibility in ['public','connections','private'] && validMediaList(request.resource.data.media) && (request.resource.data.body.size() > 0 || request.resource.data.media.size() > 0) && (request.resource.data.visibility == 'public' || request.resource.data.media.size() == 0) && request.resource.data.createdAt == request.time && request.resource.data.deletedAt == null;
-      allow update: if false;
-      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+      allow update: if admin();
+      allow delete: if admin() || (signedIn() && resource.data.authorId == request.auth.uid);
       match /likes/{uid} {
-        allow read: if verified() && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public');
+        allow read: if admin() || (verified() && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public'));
         allow create: if verified() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid','createdAt']) && request.resource.data.uid == request.auth.uid && request.resource.data.createdAt == request.time && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public');
-        allow delete: if verified() && uid == request.auth.uid;
+        allow delete: if admin() || (verified() && uid == request.auth.uid);
         allow update: if false;
       }
       match /comments/{commentId} {
-        allow read: if verified() && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public');
+        allow read: if admin() || (verified() && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public'));
         allow create: if verified() && request.resource.data.keys().hasOnly(['authorId','authorName','body','createdAt']) && request.resource.data.authorId == request.auth.uid && request.resource.data.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 1000 && request.resource.data.createdAt == request.time && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public');
-        allow update, delete: if false;
+        allow update, delete: if admin();
       }
-      match /media/{mediaId} { allow read: if signedIn() && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public'); allow write: if signedIn() && get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid; }
+      match /media/{mediaId} { allow read: if admin() || (signedIn() && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public')); allow write: if admin() || (signedIn() && get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid); }
     }
     match /{document=**} { allow read, write: if false; }
   }

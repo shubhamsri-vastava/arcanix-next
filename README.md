@@ -10,7 +10,7 @@ The professional network for esports players, teams, and opportunities. Built wi
 4. In Authentication → Templates, set the custom action URL to `https://<your-domain>/auth/callback` so Arcanix can render verification and password-reset screens.
 5. Run `pnpm install`, `pnpm dev`, then open `http://localhost:3000`.
 
-Deploy Firestore rules and indexes with `pnpm firebase:deploy-rules`. Arcanix uses Firebase Authentication and Firestore on the Spark plan; Cloudinary stores post photos and videos.
+Deploy Firestore rules and indexes with `npx firebase-tools deploy --only firestore:rules,firestore:indexes --project arcanix-bd611` (use `npx.cmd` in Windows PowerShell). Arcanix uses Firebase Authentication and Firestore; Cloudinary stores post photos and videos.
 
 ## Player feed media
 
@@ -26,11 +26,16 @@ Until Cloudinary variables and a signed preset are configured, the composer rema
 - `users/{uid}/skills`, `achievements`, and `experience` store profile sections.
 - `usernames/{handle}` reserves unique handles transactionally.
 - `posts/{postId}` stores player updates and visibility.
+- `/admin` provides player-profile moderation and post editing. Firestore rules check for `admins/{uid}`; only a Firebase project owner should create that document in the Firebase Console. Client writes to `admins` are denied, so users cannot grant themselves admin access.
 - Security rules require verified sign-in for discovery and enforce owner writes and profile visibility.
 
 The previous Supabase database design files are retained under `docs/database` as migration history; the running app no longer imports Supabase.
 
 ## Vercel preview
 
-The Firebase migration branch is `codex/firebase-migration`. Its Vercel Preview environment uses the Firebase Web app configuration for `arcanix-bd611`; these values are public client configuration, not Admin credentials. Keep Firebase Admin credentials out of this client app. Add the deployed preview hostname to Firebase Authentication → Settings → Authorized domains, and configure the Email address verification and Password reset templates to use `https://<preview-host>/auth/callback`. Deploy Firestore rules and indexes with `pnpm firebase:deploy-rules` after authenticating the Firebase CLI. This migration starts Firebase without importing existing Supabase accounts or profile data. Move production only after Firestore rules/indexes and Firebase Auth domains/templates are deployed and verified.
+The Firebase migration branch is `codex/firebase-migration`. Configure the **Production** Vercel environment with all `NEXT_PUBLIC_FIREBASE_*` values from the Firebase Web app and the four server-only `CLOUDINARY_*` values described above. These Firebase Web values are public client configuration, not Admin credentials. Keep Firebase Admin credentials out of this client app. Add the production hostname to Firebase Authentication → Settings → Authorized domains, and configure the Email address verification and Password reset templates to use `https://<production-domain>/auth/callback`. Deploy Firestore rules and indexes after authenticating the Firebase CLI. This is a fresh Firebase launch without importing existing Supabase accounts or profile data; players who signed up through the old Supabase site must create a new Firebase account. Once the production branch is switched to this Firebase code, new signup emails come from Firebase Auth.
+
+## First administrator
+
+After the Firebase version is live, create/sign in to your Arcanix account and verify its email. In Firebase Console → Authentication → Users, copy that account's UID. In Firestore → Data, create a document in `admins` with that UID as its document ID. The document may contain a `createdAt` timestamp and a note such as `displayName`. Then open `/admin` on the production site. Never grant admin access by adding client-side code or changing a user's profile fields; admin documents are intentionally writable only by a project owner or Admin SDK.
 
