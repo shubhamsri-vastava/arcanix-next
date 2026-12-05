@@ -24,6 +24,22 @@ const founders: Founder[] = [
 ]
 function parseVisibility(value: string): Visibility { return value === 'members' || value === 'private' ? value : 'public' }
 
+function explainAuthError(error: unknown, mode: AuthMode) {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : ''
+  if (code === 'auth/email-already-in-use') return 'That email already has an Arcanix account. Sign in or reset your password.'
+  if (code === 'auth/invalid-email') return 'Enter a valid email address and try again.'
+  if (code === 'auth/weak-password') return 'Choose a stronger password with at least 8 characters.'
+  if (code === 'auth/operation-not-allowed') return 'Email sign up is disabled in Firebase. Enable the Email/Password provider in Firebase Authentication settings.'
+  if (code === 'auth/unauthorized-domain') return 'This website is not authorized in Firebase Authentication. Add this domain under Firebase Authentication → Settings → Authorized domains.'
+  if (code === 'auth/network-request-failed') return 'Firebase could not connect. Check your internet connection and try again.'
+  if (code === 'auth/too-many-requests') return 'Firebase temporarily paused requests from this device. Wait a few minutes and try again.'
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') return 'Sign-in failed. Check your email and password, or reset your password.'
+  if (code === 'permission-denied' || code === 'firestore/permission-denied') return 'Firebase Auth worked, but Firestore blocked player setup. Deploy the current Firestore rules, then try again.'
+  if (code === 'handle-taken' || (error instanceof Error && /handle-taken/.test(error.message))) return 'That username is already in use. Choose another one.'
+  if (code) return `${mode === 'login' ? 'Sign in' : 'Account setup'} failed (${code.replace(/^auth\//, '')}). Check Firebase settings and try again.`
+  return mode === 'login' ? 'Sign-in failed. Check your details and try again.' : 'Account setup failed. Please try again.'
+}
+
 function initials(name: string) { return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'A' }
 
 export function ArcanixExperience() {
@@ -151,7 +167,7 @@ export function ArcanixExperience() {
       try { await loadProfile(signedInUser.uid) } catch { setProfileMessage('Account created, but its profile could not be loaded.') }
       setAuthBusy(false)
       setAuthOpen(false); setDashboard(true)
-    } catch (error) { setAuthBusy(false); setAuthMessage(error instanceof Error && /handle-taken/.test(error.message) ? 'That username is already in use. Choose another one.' : authMode === 'login' ? 'Sign-in failed. Check your email and password.' : 'We could not create the account. Check your details and try again.'); return }
+    } catch (error) { setAuthBusy(false); setAuthMessage(explainAuthError(error, authMode)); return }
   }
 
   async function resendConfirmation() {
