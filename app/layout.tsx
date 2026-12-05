@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import './globals.css'
 import './network-polish.css'
-import './light-arena.css'
+import './neon-arena.css'
 
 export const metadata: Metadata = {
   title: 'Arcanix — Find your squad',
