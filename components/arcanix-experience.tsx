@@ -277,7 +277,7 @@ function AuthModal({ mode, message, messageSuccess, busy, confirmationEmail, sig
     {mode !== 'recovery' && <label>PASSWORD<input name="password" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={8} maxLength={72} required /></label>}
     {mode === 'signup' && <label>CONFIRM PASSWORD<input name="password_confirmation" type="password" autoComplete="new-password" minLength={8} maxLength={72} required /></label>}
     {message && <p className={messageSuccess ? 'message success' : 'message'} role="status">{message}</p>}
-    {confirmationEmail && <button className="plain" type="button" onClick={() => void onResend()} disabled={busy}>Resend confirmation email</button>}
+    {confirmationEmail && <button className="plain" type="button" onClick={() => void onResend()} disabled={busy}>Sign in to resend verification</button>}
     <button className="cta" type="submit" disabled={busy}>{busy ? 'Please wait…' : action}</button>
     {mode === 'login' && <button className="plain" type="button" onClick={onSwitch}>Forgot your password?</button>}
     <button className="plain" type="button" onClick={mode === 'login' ? onSignup : onSwitch}>{mode === 'signup' ? 'Already have an account? Sign in' : mode === 'login' ? 'New here? Create an account' : 'Back to sign in'}</button>
