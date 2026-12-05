@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 import './network-polish.css'
 import './neon-arena.css'
+import { ArenaSoundtrack } from '@/components/arena-soundtrack'
 
 export const metadata: Metadata = {
   title: 'Arcanix — Find your squad',
@@ -9,5 +10,5 @@ export const metadata: Metadata = {
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body>{children}</body></html>
+  return <html lang="en"><body>{children}<ArenaSoundtrack /></body></html>
 }
