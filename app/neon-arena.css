@@ -34,3 +34,13 @@ body>main,body>footer{position:relative;z-index:1}
 .soundtrack-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px}.soundtrack-live{display:flex;align-items:center;gap:7px;color:#aab7cd;font:700 8px 'DM Mono',monospace;letter-spacing:.1em}.soundtrack-live i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}.soundtrack-heading button{border:1px solid #495875;border-radius:7px;background:#192239;padding:7px 9px;color:var(--lime);font:700 8px 'DM Mono',monospace;letter-spacing:.05em;cursor:pointer}.soundtrack-heading button:hover{border-color:var(--lime);box-shadow:0 0 14px #c8ff5424}.soundtrack-dock iframe{display:block;width:100%;aspect-ratio:16/9;border:1px solid #28344d;border-radius:8px;background:#05070c}.soundtrack-dock>p{margin:8px 1px 0;color:#9ca9bf;font:8px 'DM Mono',monospace;letter-spacing:.025em}
 @media(max-width:700px){.soundtrack-dock{right:10px;bottom:10px;width:min(260px,calc(100vw - 20px));padding:8px}.soundtrack-heading{margin-bottom:6px}.soundtrack-dock>p{font-size:7px}}
 @media(prefers-reduced-motion:reduce){body:after{animation:none;opacity:.08;transform:none}}
+.soundtrack-dock{width:222px}
+.soundtrack-dock iframe{width:200px;height:200px;aspect-ratio:auto}
+@media(max-width:700px){.soundtrack-dock{width:212px}.soundtrack-dock iframe{width:200px;height:200px}}
+.arcanix-cursor-aura{position:fixed;z-index:0;top:0;left:0;width:210px;height:210px;pointer-events:none;opacity:0;background:radial-gradient(circle,#54f2e318 0 1%,#a78bfa11 28%,transparent 69%);translate:calc(var(--cursor-x,-300px) - 50%) calc(var(--cursor-y,-300px) - 50%);transition:opacity .25s ease;will-change:translate}
+.arcanix-cursor-aura:after{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;border:1px solid #b8a4ff6e;border-radius:50%;box-shadow:0 0 12px #a78bfa4a;translate:-50% -50%;scale:.75;transition:scale .18s ease}
+.arcanix-pointer-ready .arcanix-cursor-aura{opacity:1}
+.arcanix-reveal{opacity:.001;translate:0 15px;transition:opacity .68s ease var(--reveal-delay,0ms),translate .68s cubic-bezier(.2,.75,.25,1) var(--reveal-delay,0ms)}
+.arcanix-reveal.arcanix-in-view{opacity:1;translate:0 0}
+@media(max-width:700px){.arcanix-cursor-aura{display:none}}
+@media(prefers-reduced-motion:reduce){.arcanix-cursor-aura{display:none!important}.arcanix-reveal{opacity:1!important;translate:none!important;transition:none!important}}
