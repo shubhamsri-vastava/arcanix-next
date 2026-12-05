@@ -10,19 +10,52 @@ export function ArenaSoundtrack() {
   useEffect(() => {
     const audio = player.current
     if (!audio) return
+    audio.volume = 0.18
+    let disposed = false
+    let audible = false
+
+    const removeGestureListeners = () => {
+      window.removeEventListener('pointerdown', resumeOnGesture, true)
+      window.removeEventListener('keydown', resumeOnGesture, true)
+    }
+
+    const resumeOnGesture = () => {
+      if (audible || disposed) return
+      audio.muted = false
+      void audio.play().then(() => {
+        audible = true
+        setSoundOn(true)
+        setNeedsGesture(false)
+        removeGestureListeners()
+      }).catch(() => {
+        audio.muted = true
+        void audio.play().catch(() => undefined)
+        setSoundOn(false)
+        setNeedsGesture(true)
+      })
+    }
+
+    window.addEventListener('pointerdown', resumeOnGesture, true)
+    window.addEventListener('keydown', resumeOnGesture, true)
     audio.muted = false
     void audio.play().then(() => {
+      audible = true
       setSoundOn(true)
       setNeedsGesture(false)
+      removeGestureListeners()
     }).catch(() => {
       // Browsers block sound until the visitor interacts with the page. Keep the
-      // ambience ready and make the one-tap action clear instead of pretending
-      // that audible autoplay succeeded.
+      // ambience playing silently, then turn sound on from the visitor's first
+      // normal interaction instead of requiring a separate music-button tap.
       audio.muted = true
       void audio.play().catch(() => undefined)
       setSoundOn(false)
       setNeedsGesture(true)
     })
+    return () => {
+      disposed = true
+      removeGestureListeners()
+    }
   }, [])
 
   async function toggleSound() {
@@ -50,7 +83,7 @@ export function ArenaSoundtrack() {
       <span className={`soundtrack-bars${soundOn ? ' playing' : ''}`} aria-hidden="true"><i /><i /><i /><i /><i /></span>
       <span className="soundtrack-label">ARENA AMBIENCE</span>
       <button type="button" onClick={() => void toggleSound()} aria-pressed={soundOn} aria-label={soundOn ? 'Mute ambient music' : 'Turn ambient music on'}>
-        {soundOn ? 'SOUND ON · MUTE' : needsGesture ? 'TAP FOR SOUND' : 'SOUND OFF · PLAY'}
+        {soundOn ? 'SOUND ON · MUTE' : needsGesture ? 'AUTO SOUND READY' : 'SOUND OFF · PLAY'}
       </button>
     </aside>
   )
