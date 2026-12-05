@@ -1,6 +1,7 @@
 import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile as updateAuthProfile } from 'firebase/auth'
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, type Unsubscribe } from 'firebase/firestore'
 import { createAuth, createDb } from './client'
+import { displayNameIssue, usernameIssue } from '@/lib/validation'
 
 export const gameCatalog = ['Apex Legends', 'BGMI', 'Call of Duty', 'Counter-Strike 2', 'Dota 2', 'Fortnite', 'League of Legends', 'Overwatch 2', 'Rocket League', 'Valorant']
 const db = () => createDb()
@@ -54,7 +55,7 @@ export async function loadPlayer(uid: string): Promise<PlayerData | null> {
 
 export async function loadDirectory(uid: string) {
   const snapshot = await getDocs(query(collection(db(), 'users'), where('emailVerified', '==', true), where('isDiscoverable', '==', true), where('profileVisibility', '==', 'public'), where('isSuspended', '==', false), orderBy('updatedAt', 'desc'), limit(48)))
-  return snapshot.docs.filter((row) => row.id !== uid).map((row) => {
+  return snapshot.docs.filter((row) => row.id !== uid && !usernameIssue(String(row.data().handle ?? '')) && !displayNameIssue(String(row.data().displayName ?? ''))).map((row) => {
     const data = row.data()
     return { id: row.id, accountType: data.accountType === 'team' ? 'team' as const : 'player' as const, handle: data.handle, displayName: data.displayName, headline: data.headline ?? null, city: data.city ?? null, countryCode: data.countryCode ?? null, game: data.primaryGameId ?? '', availability: data.availability ?? 'open', roles: data.primaryRole ? [data.primaryRole] : [] }
   })
