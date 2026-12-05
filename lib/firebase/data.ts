@@ -59,8 +59,10 @@ export async function claimHandle(uid: string, currentHandle: string, nextHandle
   })
 }
 
-export function createPostDraft(uid: string, body: string, visibility: string) {
+export type PostMedia = { url: string; publicId: string; assetId: string; resourceType: 'image' | 'video'; format: string; bytes: number; width: number | null; height: number | null; duration: number | null }
+
+export function createPostDraft(uid: string, body: string, visibility: string, media: PostMedia[] = []) {
   const post = doc(collection(db(), 'posts'))
-  return setDoc(post, { authorId: uid, body, visibility, createdAt: serverTimestamp(), deletedAt: null }).then(() => post.id)
+  return setDoc(post, { authorId: uid, body, visibility, media, createdAt: serverTimestamp(), deletedAt: null }).then(() => post.id)
 }
 

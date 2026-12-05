@@ -4,6 +4,25 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function owner(uid) { return signedIn() && request.auth.uid == uid; }
     function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function validMediaItem(item) {
+      return item is map && item.keys().hasOnly(['url','publicId','assetId','resourceType','format','bytes','width','height','duration'])
+        && item.url is string
+        && ((item.resourceType == 'image' && item.url.matches('https://res.cloudinary.com/[a-zA-Z0-9_-]+/image/upload/.*'))
+          || (item.resourceType == 'video' && item.url.matches('https://res.cloudinary.com/[a-zA-Z0-9_-]+/video/upload/.*')))
+        && item.publicId is string && item.publicId.size() <= 240
+        && item.assetId is string && item.assetId.size() <= 120
+        && item.resourceType in ['image','video'] && item.format is string && item.format.size() <= 20
+        && item.bytes is int && item.bytes > 0 && item.bytes <= 52428800
+        && (item.width == null || item.width is int) && (item.height == null || item.height is int)
+        && (item.duration == null || item.duration is number);
+    }
+    function validMediaList(items) {
+      return items is list && items.size() <= 4
+        && (items.size() < 1 || validMediaItem(items[0]))
+        && (items.size() < 2 || validMediaItem(items[1]))
+        && (items.size() < 3 || validMediaItem(items[2]))
+        && (items.size() < 4 || validMediaItem(items[3]));
+    }
     function publicPlayer(uid) {
       let player = get(/databases/$(database)/documents/users/$(uid)).data;
       return verified() && player.isDiscoverable == true && player.profileVisibility == 'public' && player.isSuspended == false;
@@ -30,9 +49,20 @@ service cloud.firestore {
     match /games/{id} { allow read: if verified() && resource.data.isActive == true; allow write: if false; }
     match /posts/{id} {
       allow read: if verified() && (resource.data.authorId == request.auth.uid || resource.data.visibility == 'public');
-      allow create: if verified() && request.resource.data.authorId == request.auth.uid && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 5000 && request.resource.data.visibility in ['public','connections','private'];
-      allow update: if signedIn() && resource.data.authorId == request.auth.uid && request.resource.data.authorId == request.auth.uid;
+      allow create: if verified() && request.resource.data.keys().hasOnly(['authorId','body','visibility','media','createdAt','deletedAt']) && request.resource.data.authorId == request.auth.uid && request.resource.data.body is string && request.resource.data.body.size() <= 5000 && request.resource.data.visibility in ['public','connections','private'] && validMediaList(request.resource.data.media) && (request.resource.data.body.size() > 0 || request.resource.data.media.size() > 0) && (request.resource.data.visibility == 'public' || request.resource.data.media.size() == 0) && request.resource.data.createdAt == request.time && request.resource.data.deletedAt == null;
+      allow update: if false;
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+      match /likes/{uid} {
+        allow read: if verified() && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public');
+        allow create: if verified() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid','createdAt']) && request.resource.data.uid == request.auth.uid && request.resource.data.createdAt == request.time && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public');
+        allow delete: if verified() && uid == request.auth.uid;
+        allow update: if false;
+      }
+      match /comments/{commentId} {
+        allow read: if verified() && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public');
+        allow create: if verified() && request.resource.data.keys().hasOnly(['authorId','authorName','body','createdAt']) && request.resource.data.authorId == request.auth.uid && request.resource.data.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 1000 && request.resource.data.createdAt == request.time && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public');
+        allow update, delete: if false;
+      }
       match /media/{mediaId} { allow read: if signedIn() && (get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public'); allow write: if signedIn() && get(/databases/$(database)/documents/posts/$(id)).data.authorId == request.auth.uid; }
     }
     match /{document=**} { allow read, write: if false; }
