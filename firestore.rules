@@ -4,6 +4,14 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function owner(uid) { return signedIn() && request.auth.uid == uid; }
     function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function safeHandle(handle) {
+      return handle is string && handle.matches('^[a-z0-9_]{3,30}$')
+        && !handle.lower().matches('.*(^|_)(motherfucker|fuck|shit|bitch|cunt|dick|pussy|whore|slut|asshole|bastard|nigger|faggot)[a-z0-9]*(_|$).*');
+    }
+    function safeDisplayName(name) {
+      return name is string && name.size() > 0 && name.size() <= 100
+        && !name.lower().matches('.*(^|[^a-z0-9])(motherfucker|fuck|shit|bitch|cunt|dick|pussy|whore|slut|asshole|bastard|nigger|faggot)[a-z0-9]*([^a-z0-9]|$).*');
+    }
     // Admin grants are provisioned out of band by a Firebase project owner.
     // Player/team account data is never an authorization grant.
     function admin() { return verified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
@@ -28,7 +36,7 @@ service cloud.firestore {
     }
     function publicPlayer(uid) {
       let player = get(/databases/$(database)/documents/users/$(uid)).data;
-      return verified() && player.isDiscoverable == true && player.profileVisibility == 'public' && player.isSuspended == false;
+      return verified() && player.emailVerified == true && safeHandle(player.handle) && player.isDiscoverable == true && player.profileVisibility == 'public' && player.isSuspended == false;
     }
     function activeTeam(uid) {
       let team = get(/databases/$(database)/documents/users/$(uid)).data;
@@ -36,16 +44,16 @@ service cloud.firestore {
     }
     function recruitingPlayer(uid) {
       let player = get(/databases/$(database)/documents/users/$(uid)).data;
-      return verified() && player.accountType == 'player' && player.isDiscoverable == true
+      return verified() && player.emailVerified == true && player.accountType == 'player' && player.isDiscoverable == true
         && player.profileVisibility == 'public' && player.isSuspended == false
         && player.availability in ['open','limited'];
     }
 
     match /users/{uid} {
       allow get: if owner(uid) || admin() || publicPlayer(uid);
-      allow list: if admin() || (verified() && resource.data.isDiscoverable == true && resource.data.profileVisibility == 'public' && resource.data.isSuspended == false);
-      allow create: if admin() || (owner(uid) && request.resource.data.keys().hasOnly(['accountType','handle','displayName','email','headline','bio','city','countryCode','isDiscoverable','profileVisibility','isSuspended','createdAt','updatedAt','primaryGameId','primaryRole','rankLabel','availability','avatarPath']) && request.resource.data.accountType in ['player','team'] && request.resource.data.isSuspended == false && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.handle)).data.uid == request.auth.uid);
-      allow update: if admin() || (owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handle','displayName','headline','bio','city','countryCode','isDiscoverable','profileVisibility','updatedAt','primaryGameId','primaryRole','rankLabel','availability','avatarPath']) && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.handle)).data.uid == request.auth.uid);
+      allow list: if admin() || (verified() && resource.data.emailVerified == true && safeHandle(resource.data.handle) && resource.data.isDiscoverable == true && resource.data.profileVisibility == 'public' && resource.data.isSuspended == false);
+      allow create: if admin() || (owner(uid) && request.resource.data.keys().hasOnly(['accountType','handle','displayName','email','headline','bio','city','countryCode','isDiscoverable','pendingDiscoverable','emailVerified','profileVisibility','isSuspended','createdAt','updatedAt','primaryGameId','primaryRole','rankLabel','availability','avatarPath']) && request.resource.data.accountType in ['player','team'] && safeHandle(request.resource.data.handle) && safeDisplayName(request.resource.data.displayName) && request.resource.data.isDiscoverable == false && request.resource.data.pendingDiscoverable is bool && request.resource.data.emailVerified == false && request.resource.data.isSuspended == false && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.handle)).data.uid == request.auth.uid);
+      allow update: if admin() || (owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handle','displayName','headline','bio','city','countryCode','isDiscoverable','pendingDiscoverable','emailVerified','profileVisibility','updatedAt','primaryGameId','primaryRole','rankLabel','availability','avatarPath']) && safeHandle(request.resource.data.handle) && safeDisplayName(request.resource.data.displayName) && (request.resource.data.emailVerified == resource.data.emailVerified || (request.resource.data.emailVerified == true && verified())) && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.handle)).data.uid == request.auth.uid);
       allow delete: if admin();
       match /skills/{id} { allow read: if admin() || owner(uid) || publicPlayer(uid); allow write: if admin() || owner(uid); }
       match /achievements/{id} { allow read: if admin() || owner(uid) || publicPlayer(uid); allow write: if admin() || owner(uid); }
@@ -56,8 +64,8 @@ service cloud.firestore {
     match /usernames/{handle} {
       allow get: if signedIn();
       allow list: if false;
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
-      allow update: if signedIn() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid;
+      allow create: if signedIn() && safeHandle(handle) && request.resource.data.uid == request.auth.uid;
+      allow update: if signedIn() && safeHandle(handle) && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid;
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
     match /games/{id} { allow read: if admin() || (verified() && resource.data.isActive == true); allow write: if admin(); }

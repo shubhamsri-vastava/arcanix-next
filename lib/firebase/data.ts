@@ -1,5 +1,5 @@
 import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile as updateAuthProfile } from 'firebase/auth'
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, type Unsubscribe } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, type Unsubscribe } from 'firebase/firestore'
 import { createAuth, createDb } from './client'
 
 export const gameCatalog = ['Apex Legends', 'BGMI', 'Call of Duty', 'Counter-Strike 2', 'Dota 2', 'Fortnite', 'League of Legends', 'Overwatch 2', 'Rocket League', 'Valorant']
@@ -20,13 +20,27 @@ export async function createPlayerAccount(email: string, password: string, displ
       const username = doc(db(), 'usernames', handle)
       if ((await tx.get(username)).exists()) throw new Error('handle-taken')
       tx.set(username, { uid: credential.user.uid, createdAt: serverTimestamp() })
-      tx.set(userRef(credential.user.uid), { accountType, handle, displayName, headline: null, bio: null, city: null, countryCode: null, isDiscoverable, profileVisibility: 'public', isSuspended: false, primaryGameId: '', primaryRole: '', rankLabel: '', availability: 'open', avatarPath: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+      tx.set(userRef(credential.user.uid), { accountType, handle, displayName, headline: null, bio: null, city: null, countryCode: null, isDiscoverable: false, pendingDiscoverable: isDiscoverable, emailVerified: false, profileVisibility: 'public', isSuspended: false, primaryGameId: '', primaryRole: '', rankLabel: '', availability: 'open', avatarPath: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
     })
     return credential.user
   } catch (error) {
     await credential.user.delete().catch(() => undefined)
     throw error
   }
+}
+
+export async function activateVerifiedProfile(uid: string) {
+  const ref = userRef(uid)
+  const snapshot = await getDoc(ref)
+  if (!snapshot.exists()) return
+  const data = snapshot.data()
+  if (data.emailVerified === true && !('pendingDiscoverable' in data)) return
+  const update: Record<string, unknown> = { emailVerified: true, updatedAt: serverTimestamp() }
+  if ('pendingDiscoverable' in data) {
+    update.isDiscoverable = data.pendingDiscoverable === true
+    update.pendingDiscoverable = deleteField()
+  }
+  await updateDoc(ref, update)
 }
 
 export async function loadPlayer(uid: string): Promise<PlayerData | null> {
@@ -39,7 +53,7 @@ export async function loadPlayer(uid: string): Promise<PlayerData | null> {
 }
 
 export async function loadDirectory(uid: string) {
-  const snapshot = await getDocs(query(collection(db(), 'users'), where('isDiscoverable', '==', true), where('profileVisibility', '==', 'public'), where('isSuspended', '==', false), orderBy('updatedAt', 'desc'), limit(48)))
+  const snapshot = await getDocs(query(collection(db(), 'users'), where('emailVerified', '==', true), where('isDiscoverable', '==', true), where('profileVisibility', '==', 'public'), where('isSuspended', '==', false), orderBy('updatedAt', 'desc'), limit(48)))
   return snapshot.docs.filter((row) => row.id !== uid).map((row) => {
     const data = row.data()
     return { id: row.id, accountType: data.accountType === 'team' ? 'team' as const : 'player' as const, handle: data.handle, displayName: data.displayName, headline: data.headline ?? null, city: data.city ?? null, countryCode: data.countryCode ?? null, game: data.primaryGameId ?? '', availability: data.availability ?? 'open', roles: data.primaryRole ? [data.primaryRole] : [] }

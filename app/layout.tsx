@@ -3,6 +3,8 @@ import './globals.css'
 import './network-polish.css'
 import './neon-arena.css'
 import './recruitment.css'
+import './ux-polish.css'
+import './actionable.css'
 import { ArenaSoundtrack } from '@/components/arena-soundtrack'
 import { ArenaMotion } from '@/components/arena-motion'
 

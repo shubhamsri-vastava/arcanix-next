@@ -5,6 +5,10 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
+          "fieldPath": "emailVerified",
+          "order": "ASCENDING"
+        },
+        {
           "fieldPath": "isDiscoverable",
           "order": "ASCENDING"
         },
