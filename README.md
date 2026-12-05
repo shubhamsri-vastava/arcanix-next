@@ -22,3 +22,6 @@ Deploy Firestore rules and indexes with `pnpm firebase:deploy-rules`. This Spark
 
 The previous Supabase database design files are retained under `docs/database` as migration history; the running app no longer imports Supabase.
 
+## Vercel preview
+
+The Firebase migration branch is `codex/firebase-migration`. Its Vercel Preview environment uses the Firebase Web app configuration for `arcanix-bd611`; these values are public client configuration, not Admin credentials. Keep Firebase Admin credentials out of this client app. Add the deployed preview hostname to Firebase Authentication → Settings → Authorized domains, and configure the Email address verification and Password reset templates to use `https://<preview-host>/auth/callback`. Deploy Firestore rules and indexes with `pnpm firebase:deploy-rules` after authenticating the Firebase CLI. Production Firebase variables and the production domain remain unchanged until existing Supabase account/profile data has a migration plan.
