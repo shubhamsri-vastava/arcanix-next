@@ -8,7 +8,7 @@ import { createPostDraft, type PlayerData, type PostMedia } from '@/lib/firebase
 
 type Preview = { key: string; file: File; url: string }
 type FeedPost = { id: string; authorId: string; body: string; visibility: string; media: PostMedia[]; createdAt: Date | null; authorName: string; handle: string; headline: string; authorType: 'player' | 'team' }
-type CloudinaryUpload = { secure_url: string; public_id: string; asset_id: string; resource_type: 'image' | 'video'; format: string; bytes: number; width?: number; height?: number; duration?: number }
+export type CloudinaryUpload = { secure_url: string; public_id: string; asset_id: string; resource_type: 'image' | 'video'; format: string; bytes: number; width?: number; height?: number; duration?: number }
 
 const MAX_FILES = 4
 const IMAGE_LIMIT = 12 * 1024 * 1024
@@ -18,7 +18,7 @@ const ALLOWED_VIDEOS = new Set(['video/mp4', 'video/webm', 'video/quicktime'])
 const formatBytes = (bytes: number) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? '').join('') || 'A'
 
-function uploadToCloudinary(file: File, token: string, onProgress: (value: number) => void) {
+export function uploadToCloudinary(file: File, token: string, onProgress: (value: number) => void) {
   return new Promise<CloudinaryUpload>(async (resolve, reject) => {
     try {
       const signResponse = await fetch('/api/cloudinary/sign-upload', {
