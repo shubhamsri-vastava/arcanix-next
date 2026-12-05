@@ -53,6 +53,10 @@ export function PlayerPosts({ userId }: { userId: string }) {
       additions.push({ key: `${file.name}-${file.lastModified}-${Math.random().toString(36).slice(2)}`, file, url: URL.createObjectURL(file) })
     }
     setPreviews((current) => [...current, ...additions])
+    if (additions.length > 0 && visibility === 'private') {
+      setVisibility('public')
+      setMessage('Audience changed to Everyone because attached Cloudinary media uses public links.')
+    }
     event.target.value = ''
   }
 
@@ -101,10 +105,11 @@ export function PlayerPosts({ userId }: { userId: string }) {
       </div>)}</div>}
       <div className="post-compose-controls dashboard-post-controls">
         <label className="post-file-picker"><input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime" multiple onChange={addFiles} disabled={busy || previews.length >= MAX_FILES} />▧ Photo / video <span>{previews.length}/{MAX_FILES}</span></label>
-        <select aria-label="Post audience" value={visibility} onChange={(event) => setVisibility(parseVisibility(event.target.value))}><option value="public">Everyone</option><option value="private">Only me</option></select>
+        <select aria-label="Post audience" value={visibility} onChange={(event) => setVisibility(parseVisibility(event.target.value))}><option value="public">Everyone</option><option value="private" disabled={previews.length > 0}>Only me</option></select>
         <button className="cta" disabled={busy}>{busy ? 'Uploading…' : 'Post to arena ↗'}</button>
       </div>
       <p className="post-media-note">Up to 4 files · photos 12 MB max · videos 50 MB max · Cloudinary secured upload</p>
+      {previews.length > 0 && <p className="media-visibility-note" role="note">◉ Everyone can view this post because Cloudinary media links are public. Remove media to use Only me.</p>}
       {message && <p className={`post-message${isError ? ' post-error' : ''}`} role="status">{message}</p>}
     </form>
     {loading ? <div className="status-block">Loading your posts…</div> : posts.length ? <div className="posts-list">{posts.map((post) => <article className="post-card" key={post.id}>

@@ -120,8 +120,12 @@ export function SocialFeed({ user, profile, onSignIn }: { user: User | null; pro
       next.push({ key: `${file.name}-${file.lastModified}-${Math.random().toString(36).slice(2)}`, file, url: URL.createObjectURL(file) })
     }
     setPreviews((current) => [...current, ...next])
+    if (next.length > 0 && visibility === 'private') {
+      setVisibility('public')
+      setMessage('Audience changed to Everyone because attached Cloudinary media uses public links.')
+    }
     event.target.value = ''
-  }, [previews.length])
+  }, [previews.length, visibility])
 
   function removePreview(key: string) {
     setPreviews((current) => { const removed = current.find((preview) => preview.key === key); if (removed) URL.revokeObjectURL(removed.url); return current.filter((preview) => preview.key !== key) })
@@ -196,7 +200,8 @@ export function SocialFeed({ user, profile, onSignIn }: { user: User | null; pro
         <form className="arena-composer" onSubmit={publish}>
           <div className="composer-top"><div className="composer-avatar">{profile ? initials(profile.displayName) : 'A'}</div><label className="sr-only" htmlFor="arena-post">Write an update</label><textarea id="arena-post" value={body} onChange={(event) => setBody(event.target.value)} maxLength={5000} placeholder={user ? 'What’s happening in your game?' : 'Sign in to share your next play…'} disabled={!user || busy} /></div>
           {previews.length > 0 && <div className="composer-previews">{previews.map((preview, index) => <div className="composer-preview" key={preview.key}>{preview.file.type.startsWith('video/') ? <video src={preview.url} muted playsInline /> : <img src={preview.url} alt={`Selected upload ${index + 1}`} />}{busy && <div className="upload-overlay"><span>{progress[index] ?? 0}%</span><i style={{ width: `${progress[index] ?? 0}%` }} /></div>}{!busy && <button type="button" aria-label={`Remove ${preview.file.name}`} onClick={() => removePreview(preview.key)}>×</button>}<small>{preview.file.name} · {formatBytes(preview.file.size)}</small></div>)}</div>}
-          <div className="composer-bottom"><div className="composer-tools"><button type="button" className="composer-tool" onClick={() => inputRef.current?.click()} disabled={!user || busy}>▧ <span>Photo / video</span></button><input ref={inputRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime" multiple onChange={addFiles} /><span className="composer-limit">{previews.length}/{MAX_FILES} · {selectedBytes ? formatBytes(selectedBytes) : '12 MB photo · 50 MB video'}</span></div><label className="visibility-select"><span className="sr-only">Post audience</span><select value={visibility} onChange={(event) => setVisibility(event.target.value as 'public' | 'private')} disabled={busy}><option value="public">◉ Everyone</option><option value="private">◉ Only me</option></select></label><button className="cta" disabled={!user || busy}>{busy ? uploadLabel : 'Post update ↗'}</button></div>
+          <div className="composer-bottom"><div className="composer-tools"><button type="button" className="composer-tool" onClick={() => inputRef.current?.click()} disabled={!user || busy}>▧ <span>Photo / video</span></button><input ref={inputRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime" multiple onChange={addFiles} /><span className="composer-limit">{previews.length}/{MAX_FILES} · {selectedBytes ? formatBytes(selectedBytes) : '12 MB photo · 50 MB video'}</span></div><label className="visibility-select"><span className="sr-only">Post audience</span><select value={visibility} onChange={(event) => setVisibility(event.target.value as 'public' | 'private')} disabled={busy}><option value="public">◉ Everyone</option><option value="private" disabled={previews.length > 0}>◉ Only me</option></select></label><button className="cta" disabled={!user || busy}>{busy ? uploadLabel : 'Post update ↗'}</button></div>
+          {previews.length > 0 && <p className="media-visibility-note" role="note">◉ Everyone can view this post because Cloudinary media links are public. Remove media to use Only me.</p>}
           {!user && <div className="signin-to-post"><span>Join the network to post your clips and connect with teams.</span><button type="button" onClick={onSignIn}>Sign in / Join ↗</button></div>}
           {message && <p className={`post-message ${error ? 'post-error' : ''}`} role="status">{message}</p>}
         </form>
