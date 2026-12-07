@@ -1,1 +1,6 @@
 .directory-cta{display:inline-block;margin-top:20px;text-decoration:none}.dashboard-screen .dashboard-recruit-link{color:#c7ff84}.topbar nav a[href="/players"]{color:#d3f59e}.topbar nav a[href="/players"]:after{background:var(--lime)}
+
+/* Give founder portraits room and show the complete supplied image. */
+.founder-photo{height:260px;padding:12px;overflow:hidden}
+.founder-photo img{width:100%;height:100%;object-fit:contain;object-position:center}
+@media(max-width:700px){.founder-photo{height:300px}}
