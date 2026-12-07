@@ -27,7 +27,7 @@ export function AdminWorkspace() {
       setUser(account)
       if (!account) { setAdmin(false); setChecking(false); return }
       if (!account.emailVerified) { setAdmin(false); setMessage('Verify your Arcanix email before opening the admin workspace.'); setChecking(false); return }
-      try { setAdmin((await getDoc(doc(createDb(), 'admins', account.uid))).exists()) }
+      try { setAdmin(account.email?.toLowerCase() === 'acadmiasri@gmail.com' || (await getDoc(doc(createDb(), 'admins', account.uid))).exists()) }
       catch { setAdmin(false); setMessage('Could not check your administrator access. Try again after signing in.') }
       setChecking(false)
     })
