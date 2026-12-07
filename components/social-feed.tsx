@@ -86,8 +86,10 @@ export function SocialFeed({ user, profile, onSignIn }: { user: User | null; pro
       try {
         const authors = new Map<string, { name: string; handle: string; headline: string; accountType: 'player' | 'team' }>()
         await Promise.all([...new Set(snapshot.docs.map((row) => String(row.data().authorId ?? '')))].filter(Boolean).map(async (uid) => {
-          const author = await getDoc(doc(createDb(), 'users', uid))
-          if (author.exists()) { const data = author.data(); authors.set(uid, { name: String(data.displayName || 'Arcanix player'), handle: String(data.handle || ''), headline: String(data.headline || ''), accountType: data.accountType === 'team' ? 'team' : 'player' }) }
+          try {
+            const author = await getDoc(doc(createDb(), 'users', uid))
+            if (author.exists()) { const data = author.data(); authors.set(uid, { name: String(data.displayName || 'Arcanix player'), handle: String(data.handle || ''), headline: String(data.headline || ''), accountType: data.accountType === 'team' ? 'team' : 'player' }) }
+          } catch { /* A private or legacy profile must not take down public posts. */ }
         }))
         setPosts(snapshot.docs.filter((row) => row.data().deletedAt == null).map((row) => {
           const data = row.data(), author = authors.get(String(data.authorId))

@@ -22,9 +22,9 @@ type LoginRole = AccountType | 'admin'
 type Founder = { name: string; role: string; description: string; portrait?: string }
 const founders: Founder[] = [
   { name: 'Tanai Sri Raj Adapa', role: 'Research Manager & Team Leader', description: 'Leads research and team coordination as Arcanix builds a more connected path for esports talent.', portrait: '/images/founders/tanai-sri-raj-adapa.webp' },
-  { name: 'Bhanupratap Singh Rathore', role: 'Cyber Security Analyst', description: 'Brings a security-first perspective to the platform and the way players connect.', portrait: '/images/founders/bhanupratap-singh-rathore.webp' },
+  { name: 'Bhanupratap Singh Rathore', role: 'Cyber Security Analyst', description: 'Brings a security-first perspective to the platform and the way players connect.', portrait: '/images/founders/bhanupratap-singh-rathore.png' },
   { name: 'Shubham Srivastava', role: 'UI/UX Designer & Graphic Designer', description: 'Shapes the Arcanix interface and visual identity around the needs of players and teams.', portrait: '/images/founders/shubham-srivastava.webp' },
-  { name: 'Milind Raaj', role: 'Content Writer', description: 'Turns the team’s ideas into clear stories for the Arcanix community.', portrait: '/images/founders/milind-raaj.webp' },
+  { name: 'Milind Raaj', role: 'Content Writer', description: 'Turns the team’s ideas into clear stories for the Arcanix community.', portrait: '/images/founders/milind-raaj.png' },
 ]
 function parseVisibility(value: string): Visibility { return value === 'members' || value === 'private' ? value : 'public' }
 
